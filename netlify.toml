@@ -3,6 +3,12 @@
   functions = "netlify/functions"
 
 [[redirects]]
+  from = "/api/supabase/*"
+  to = "https://zbcdmtjmqpwtevjaewtl.supabase.co/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/"
   to = "/yucang/"
   status = 302

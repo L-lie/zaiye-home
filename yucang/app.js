@@ -10,6 +10,7 @@ import {
 } from "./core.mjs?v=20260825-library1";
 import {
   applyLastLoginHint,
+  bindEmailPasswordAuth,
   bindLoginConsent,
   bindLoginShowcase,
   loginControlsMarkup,
@@ -37,9 +38,10 @@ const themeToggle = document.querySelector("[data-theme-toggle]");
 const promptVaultBridge = createPromptVaultBridge();
 const promptVaultWebsiteAuthBridge = createPromptVaultWebsiteAuthBridge();
 const promptVaultPublishBridge = createPromptVaultPublishBridge();
-const HANDOFF_DRAFT_ENDPOINT = "https://zbcdmtjmqpwtevjaewtl.supabase.co/functions/v1/yucang-create-handoff-draft";
-const VERSION_MEDIA_ENDPOINT = "https://zbcdmtjmqpwtevjaewtl.supabase.co/functions/v1/yucang-version-media";
-const ACCOUNT_PROFILE_ENDPOINT = "https://zbcdmtjmqpwtevjaewtl.supabase.co/functions/v1/yucang-update-profile";
+const SUPABASE_FUNCTIONS_BASE = new URL("/api/supabase/functions/v1", location.origin).toString().replace(/\/$/, "");
+const HANDOFF_DRAFT_ENDPOINT = `${SUPABASE_FUNCTIONS_BASE}/yucang-create-handoff-draft`;
+const VERSION_MEDIA_ENDPOINT = `${SUPABASE_FUNCTIONS_BASE}/yucang-version-media`;
+const ACCOUNT_PROFILE_ENDPOINT = `${SUPABASE_FUNCTIONS_BASE}/yucang-update-profile`;
 
 const RESOURCE_CATEGORY_LABELS = Object.freeze({
   all: ["全部", "All"],
@@ -775,64 +777,26 @@ function bindWebsiteLogin(root) {
     }
   });
 
-  let pendingEmail = "";
   const loginStatus = root.querySelector("#status");
   const setLoginStatus = (message, isError = false) => {
     if (!loginStatus) return notify(message);
     loginStatus.textContent = message;
     loginStatus.classList.toggle("error", isError);
   };
-  const emailErrorMessage = (error) => {
-    if (Number(error?.status) === 429 || /rate limit|too many|60 seconds/i.test(String(error?.message || ""))) {
-      return tr("发送太频繁，请等待 60 秒后再试。之前收到的验证码在有效期内仍可使用。", "Too many requests. Wait 60 seconds and try again. Your previous code remains valid until it expires.");
-    }
-    return error?.message || tr("验证码发送失败，请稍后重试。", "Could not send the verification code. Try again later.");
-  };
-  setLoginStatus(tr("选择一种方式登录，或填写邮箱获取验证码。", "Choose a sign-in method or enter your email to get a verification code."));
-  const emailRequestForm = root.querySelector("#emailRequestForm");
-  const emailVerifyForm = root.querySelector("#emailVerifyForm");
-  emailRequestForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!loginConsent.allowed()) return setLoginStatus(tr("请先阅读并同意用户协议和隐私政策。", "Please agree to the Terms and Privacy Policy first."), true);
-    const button = event.submitter;
-    sessionStorage.removeItem(pendingAuthMethodKey);
-    pendingEmail = new FormData(event.currentTarget).get("email").trim();
-    setBusy(button, true, tr("正在发送...", "Sending..."));
-    loginConsent.setBusy(button, true);
-    const { error } = await getClient().auth.signInWithOtp({
-      email: pendingEmail, options: { shouldCreateUser: true },
-    });
-    setBusy(button, false);
-    loginConsent.setBusy(button, false);
-    if (error) return setLoginStatus(emailErrorMessage(error), true);
-    emailRequestForm.hidden = true;
-    emailVerifyForm.hidden = false;
-    emailVerifyForm.querySelector("input").focus();
-    setLoginStatus(tr("验证码已发送，请在下方输入。若收件箱没有，请检查垃圾邮箱。", "Verification code sent. Enter it below. Check spam if it is not in your inbox."));
-  });
-
-  emailVerifyForm.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!loginConsent.allowed()) return setLoginStatus(tr("请先阅读并同意用户协议和隐私政策。", "Please agree to the Terms and Privacy Policy first."), true);
-    const button = event.submitter;
-    setBusy(button, true, tr("正在验证...", "Verifying..."));
-    loginConsent.setBusy(button, true);
-    const form = new FormData(event.currentTarget);
-    const { data, error } = await getClient().auth.verifyOtp({
-      email: pendingEmail, token: form.get("token"), type: "email",
-    });
-    setBusy(button, false);
-    loginConsent.setBusy(button, false);
-    if (error) return setLoginStatus(error.message, true);
-    const normalizedEmail = pendingEmail.toLowerCase();
-    localStorage.setItem("yucangLastAuthMethod", "email");
-    localStorage.setItem(lastAuthEmailKey, normalizedEmail);
-    applyLastLoginHint(root, { method: "email", email: normalizedEmail });
-    state.session = data.session;
-    await loadAccess();
-    await loadProfile();
-    renderHeader();
-    go(postLoginPath());
+  bindEmailPasswordAuth(root, {
+    client: getClient(),
+    consent: loginConsent,
+    setStatus: setLoginStatus,
+    translate: tr,
+    lastMethodKey: "yucangLastAuthMethod",
+    lastEmailKey: lastAuthEmailKey,
+    onSession: async (nextSession) => {
+      state.session = nextSession;
+      await loadAccess();
+      await loadProfile();
+      renderHeader();
+      go(postLoginPath());
+    },
   });
 
   root.querySelectorAll("[data-oauth]").forEach((button) => button.addEventListener("click", async () => {
@@ -1084,11 +1048,14 @@ function localizeLoginExperience(root) {
   setText(".login-method-row > span", "Other sign-in methods");
   root.querySelectorAll(".login-last-used-marker").forEach((marker) => { marker.textContent = "Last used"; });
   setHtml(".login-policy-consent span", 'I have read and agree to the <a href="https://zaiye.art/terms.html" target="_blank" rel="noopener">Terms of Service</a> and <a href="https://zaiye.art/privacy.html" target="_blank" rel="noopener">Privacy Policy</a>');
-  setText(".login-divider span", "Email verification code");
+  setText(".login-divider span", "Email and password");
+  setText('[data-email-auth-mode="login"]', "Sign in");
+  setText('[data-email-auth-mode="register"]', "Register");
+  setText('[data-email-auth-mode="reset"]', "Forgot password");
   setText('label[for="loginEmail"]', "Email");
-  setText("#emailRequestForm button", "Send code");
+  setText('label[for="loginPassword"]', "Password");
+  setText('label[for="loginPasswordConfirm"]', "Confirm password");
   setText('label[for="loginToken"]', "Verification code");
-  setText("#emailVerifyForm button", "Verify & sign in");
   root.querySelector('[data-oauth="github"]')?.setAttribute("aria-label", "Sign in with GitHub");
   root.querySelector('[data-oauth="google"]')?.setAttribute("aria-label", "Sign in with Google");
 }

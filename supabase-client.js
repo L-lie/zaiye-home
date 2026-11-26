@@ -1,7 +1,8 @@
 (function initializeZaiyeSupabase(global) {
   const config = global.ZAIYE_SUPABASE_CONFIG || {};
   const isConfigured = Boolean(
-    /^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.url || "")
+    (/^https:\/\/[a-z0-9-]+\.supabase\.co\/?$/i.test(config.url || "")
+      || /^https:\/\/zaiye\.art\/api\/supabase\/?$/i.test(config.url || ""))
       && /^sb_publishable_/i.test(config.publishableKey || ""),
   );
   let client = null;

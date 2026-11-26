@@ -1,5 +1,6 @@
 import {
   applyLastLoginHint,
+  bindEmailPasswordAuth,
   bindLoginConsent,
   bindLoginShowcase,
   loginControlsMarkup,
@@ -35,8 +36,6 @@ const statusBox = document.querySelector("#status");
 const loginPanel = document.querySelector("#loginPanel");
 const oauthButtons = document.querySelector("#oauthButtons");
 const emailPanel = document.querySelector("#emailPanel");
-const emailRequestForm = document.querySelector("#emailRequestForm");
-const emailVerifyForm = document.querySelector("#emailVerifyForm");
 const consentPanel = document.querySelector("#consentPanel");
 const accountLabel = document.querySelector("#accountLabel");
 const actionDescription = document.querySelector("#actionDescription");
@@ -53,7 +52,7 @@ applyLastLoginHint(extensionLoginRoot, {
   method: localStorage.getItem(LAST_AUTH_METHOD_KEY) || "",
   email: localStorage.getItem(LAST_AUTH_EMAIL_KEY) || "",
 });
-const EXTENSION_AUTH_API_BASE = "https://zbcdmtjmqpwtevjaewtl.supabase.co/functions/v1";
+const EXTENSION_AUTH_API_BASE = new URL("/api/supabase/functions/v1", location.origin).toString().replace(/\/$/, "");
 const EXTENSION_CALLBACK_PROTOCOL = Object.freeze({
   type: "prompt-vault-extension-auth-result",
   protocolVersion: 1,
@@ -65,7 +64,7 @@ const EXTENSION_CALLBACK_PROTOCOL = Object.freeze({
 let client;
 let session;
 let flow;
-let pendingEmail = "";
+let emailPasswordAuth;
 
 function setStatus(message, isError = false) {
   statusBox.textContent = message;
@@ -258,6 +257,17 @@ async function initialize() {
     flow = parseFlow();
     client = window.ZaiyeSupabase?.getClient();
     if (!client) throw new Error("语藏登录服务尚未配置。");
+    if (!emailPasswordAuth) {
+      emailPasswordAuth = bindEmailPasswordAuth(extensionLoginRoot, {
+        client,
+        consent: loginConsent,
+        setStatus,
+        onSession: async (nextSession) => {
+          session = nextSession;
+          showConsent();
+        },
+      });
+    }
     if (flow.consent === "accepted") {
       const checkbox = extensionLoginRoot.querySelector("#loginPolicyConsent");
       if (checkbox) checkbox.checked = true;
@@ -299,50 +309,6 @@ oauthButtons.addEventListener("click", async (event) => {
   try { await startOAuth(provider); } catch (error) {
     loginConsent.setBusy(button, false);
     setStatus(error.message, true);
-  }
-});
-
-emailRequestForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!loginConsent.allowed()) return setStatus("请先阅读并同意用户协议和隐私政策。", true);
-  const button = event.submitter;
-  loginConsent.setBusy(button, true);
-  sessionStorage.removeItem(PENDING_AUTH_METHOD_KEY);
-  pendingEmail = new FormData(event.currentTarget).get("email").trim();
-  try {
-    const { error } = await client.auth.signInWithOtp({
-      email: pendingEmail,
-      options: { shouldCreateUser: true },
-    });
-    if (error) throw error;
-    emailRequestForm.hidden = true;
-    emailVerifyForm.hidden = false;
-    setStatus("验证码已发送，请检查邮箱。");
-  } catch (error) {
-    setStatus(error.message, true);
-    loginConsent.setBusy(button, false);
-  }
-});
-
-emailVerifyForm.addEventListener("submit", async (event) => {
-  event.preventDefault();
-  if (!loginConsent.allowed()) return setStatus("请先阅读并同意用户协议和隐私政策。", true);
-  const button = event.submitter;
-  loginConsent.setBusy(button, true);
-  try {
-    const token = new FormData(event.currentTarget).get("token").trim();
-    const { data, error } = await client.auth.verifyOtp({ email: pendingEmail, token, type: "email" });
-    if (error) throw error;
-    session = data.session;
-    if (!session) throw new Error("登录会话未建立。");
-    const normalizedEmail = pendingEmail.toLowerCase();
-    localStorage.setItem(LAST_AUTH_METHOD_KEY, "email");
-    localStorage.setItem(LAST_AUTH_EMAIL_KEY, normalizedEmail);
-    applyLastLoginHint(extensionLoginRoot, { method: "email", email: normalizedEmail });
-    showConsent();
-  } catch (error) {
-    setStatus(error.message, true);
-    loginConsent.setBusy(button, false);
   }
 });
 

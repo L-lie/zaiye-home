@@ -177,6 +177,8 @@ assert.match(app, /loginControlsMarkup\(\{ assetRoot: "\.\.", showStatus: true \
 assert.match(loginExperience, /id="loginPolicyConsent" type="checkbox"/);
 assert.match(loginExperience, /data-login-action disabled/);
 assert.match(loginExperience, /export function bindLoginConsent/);
+assert.match(loginExperience, /export function bindEmailPasswordAuth/);
+assert.match(loginExperience, /client\.auth\.signInWithPassword\(\{ email, password \}\)/);
 assert.match(loginExperience, /action\.disabled = !allowed\(\) \|\| busyActions\.has\(action\)/);
 assert.match(loginExperience, /checkbox\?\.addEventListener\("change", refresh\)/);
 assert.match(app, /const loginConsent = bindLoginConsent\(root\)/);
@@ -186,7 +188,8 @@ assert.match(loginExperience, /data-last-used-method="google"/);
 assert.match(loginExperience, /data-last-used-method="email"/);
 assert.match(loginExperience, /export function applyLastLoginHint/);
 assert.match(app, /localStorage\.getItem\(lastAuthEmailKey\)/);
-assert.match(app, /localStorage\.setItem\(lastAuthEmailKey, normalizedEmail\)/);
+assert.match(loginExperience, /localStorage\.setItem\(lastEmailKey, email\)/);
+assert.match(app, /bindEmailPasswordAuth\(root/);
 assert.match(app, /sessionStorage\.setItem\(pendingAuthMethodKey, button\.dataset\.oauth\)/);
 assert.match(app, /sessionStorage\.removeItem\(pendingAuthMethodKey\)/);
 assert.doesNotMatch(app, /localStorage\.setItem\("yucangLastAuthMethod", button\.dataset\.oauth\)/);
@@ -194,8 +197,7 @@ assert.match(app, /options: \{ redirectTo: `\$\{location\.origin\}\$\{location\.
 assert.doesNotMatch(app, /redirectTo:[^\n]*#\//);
 assert.match(app, /oauthReturnPath = postLoginPath\(\)/);
 assert.match(app, /history\.replaceState\(null, "", `\$\{location\.pathname\}\$\{location\.search\}#\/\$\{oauthReturnPath/);
-assert.match(app, /发送太频繁，请等待 60 秒后再试/);
-assert.match(app, /验证码已发送，请在下方输入/);
+assert.match(loginExperience, /验证码已发送，请检查邮箱/);
 assert.match(appCss, /\.toast \{[^}]*z-index: 150/);
 for (const asset of [
   "yucang/assets/yucang-text-figure.png",
