@@ -52,7 +52,7 @@ applyLastLoginHint(extensionLoginRoot, {
   method: localStorage.getItem(LAST_AUTH_METHOD_KEY) || "",
   email: localStorage.getItem(LAST_AUTH_EMAIL_KEY) || "",
 });
-const EXTENSION_AUTH_API_BASE = new URL("/api/supabase/functions/v1", location.origin).toString().replace(/\/$/, "");
+const EXTENSION_AUTH_API_BASE = "https://zbcdmtjmqpwtevjaewtl.supabase.co/functions/v1";
 const EXTENSION_CALLBACK_PROTOCOL = Object.freeze({
   type: "prompt-vault-extension-auth-result",
   protocolVersion: 1,

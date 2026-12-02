@@ -147,7 +147,7 @@ assert.match(pageSource, /sessionStorage\.removeItem\(PENDING_AUTH_METHOD_KEY\)/
 assert.match(pageSource, /response\.requestId !== requestId/);
 assert.doesNotMatch(pageSource, /location\.replace\(callbackUrl/);
 assert.doesNotMatch(pageSource, /sendExtensionResult\(\{[^}]*access_token/);
-assert.match(pageSource, /\/api\/supabase\/functions\/v1/);
+assert.match(pageSource, /https:\/\/zbcdmtjmqpwtevjaewtl\.supabase\.co\/functions\/v1/);
 assert.match(pageSource, /yucang-extension-authorize/);
 assert.match(authorizeSource, /auth\.getUser\(accessToken\)/);
 assert.match(authorizeSource, /state_hash/);
@@ -158,7 +158,6 @@ assert.match(migration, /code\.expires_at > now\(\)/);
 assert.match(migration, /revoke all on table public\.yucang_extension_auth_codes from public, anon, authenticated/);
 assert.match(migration, /grant execute on function public\.yucang_consume_extension_auth_code\(text, text, text\)[\s\S]*to service_role/);
 assert.match(netlify, /from = "\/auth\/extension"/);
-assert.match(netlify, /from = "\/api\/supabase\/\*"[\s\S]*to = "https:\/\/zbcdmtjmqpwtevjaewtl\.supabase\.co\/:splat"[\s\S]*status = 200/);
 assert.match(extensionPage, /\.\.\/login-experience\.css/);
 assert.match(websitePage, /\.\.\/auth\/login-experience\.css/);
 assert.match(pageSource, /from "\.\.\/login-experience\.js"/);

@@ -1,4 +1,4 @@
 window.ZAIYE_SUPABASE_CONFIG = Object.freeze({
-  url: "https://zaiye.art/api/supabase",
+  url: "https://zbcdmtjmqpwtevjaewtl.supabase.co",
   publishableKey: "sb_publishable_aJUWQbKhhDOX796YxEHLfQ_uXBJstFk",
 });
